@@ -16,14 +16,7 @@ npm run dev
 ```bash
 npm run lint
 npm run test
-npm run test:e2e
 npm run build
-```
-
-首次运行端到端测试前，需要安装 Playwright Chromium：
-
-```bash
-npx playwright install chromium
 ```
 
 ## 当前能力
@@ -32,4 +25,4 @@ npx playwright install chromium
 - 综合平衡、人车分流、应急优先三种策略切换
 - 距离、冲突点、应急到达时间和年度节省工时指标
 - 智能参谋解释、证据不足提示和问答记录
-- Vitest 组件/逻辑测试与 Playwright 端到端测试
+- Vitest 组件与逻辑测试

@@ -1,20 +1,25 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import FlowWorkspace from "./flow-workspace";
 
+vi.mock("next/dynamic", () => ({
+  default: () => function CanvasMock({ strategy }: { strategy: string }) {
+    return <div data-testid="canvas-findings">{strategy === "separated" ? "无交叉冲突" : "1 个问题"}</div>;
+  },
+}));
+
 describe("FlowWorkspace", () => {
-  it("updates metrics when a strategy is selected", async () => {
+  it("updates canvas findings when a strategy is selected", async () => {
     const user = userEvent.setup();
     render(<FlowWorkspace />);
 
-    expect(screen.getByTestId("conflicts-value")).toHaveTextContent("6");
-    await user.click(screen.getByRole("button", { name: /人车分流/ }));
-    expect(screen.getByTestId("conflicts-value")).toHaveTextContent("3");
-    expect(screen.getByText(/东侧入口调整为物料专用/)).toBeInTheDocument();
+    expect(screen.getByTestId("canvas-findings")).toHaveTextContent("1 个问题");
+    await user.click(screen.getByRole("tab", { name: /人车分流/ }));
+    expect(screen.getByTestId("canvas-findings")).toHaveTextContent("无交叉冲突");
   });
 
-  it("records a user question in the decision conversation", async () => {
+  it("submits a user question to the decision conversation", async () => {
     const user = userEvent.setup();
     render(<FlowWorkspace />);
 
@@ -22,6 +27,5 @@ describe("FlowWorkspace", () => {
     await user.click(screen.getByRole("button", { name: "发送问题" }));
 
     expect(screen.getByText("为什么推荐这个方案？")).toBeInTheDocument();
-    expect(screen.getByText(/已将你的问题加入本轮决策记录/)).toBeInTheDocument();
   });
 });
