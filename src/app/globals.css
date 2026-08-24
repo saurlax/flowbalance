@@ -53,6 +53,17 @@ body {
   margin: 0;
 }
 
+@media print {
+  @page { size: A4; margin: 16mm; }
+  body { background: white !important; }
+  [data-slot="sidebar"], [data-sidebar="sidebar"], header, nav, button, aside { display: none !important; }
+  [data-slot="sidebar-inset"] { margin: 0 !important; width: 100% !important; min-height: auto !important; }
+  main { overflow: visible !important; padding: 0 !important; background: white !important; }
+  .report-card { display: none !important; box-shadow: none !important; border: 0 !important; }
+  .report-card:last-child { display: block !important; }
+  .report-card * { break-inside: avoid; }
+}
+
 button,
 input {
   font: inherit;

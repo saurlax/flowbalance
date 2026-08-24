@@ -1,31 +1,67 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import Dexie from "dexie";
 import FlowWorkspace from "./flow-workspace";
+import { FlowBalanceDatabase, getDb, resetDemo } from "@/lib/database";
 
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/projects",
+  useRouter: () => ({ push: vi.fn() }),
+}));
 vi.mock("next/dynamic", () => ({
-  default: () => function CanvasMock({ strategy }: { strategy: string }) {
-    return <div data-testid="canvas-findings">{strategy === "separated" ? "无交叉冲突" : "1 个问题"}</div>;
-  },
+  default: () => () => <div data-testid="project-canvas" />,
 }));
 
-describe("FlowWorkspace", () => {
-  it("updates canvas findings when a strategy is selected", async () => {
-    const user = userEvent.setup();
-    render(<FlowWorkspace />);
-
-    expect(screen.getByTestId("canvas-findings")).toHaveTextContent("1 个问题");
-    await user.click(screen.getByRole("tab", { name: /人车分流/ }));
-    expect(screen.getByTestId("canvas-findings")).toHaveTextContent("无交叉冲突");
+describe("FlowWorkspace local project library", () => {
+  beforeEach(async () => {
+    try {
+      await getDb().delete();
+    } catch {}
+    await resetDemo();
   });
-
-  it("submits a user question to the decision conversation", async () => {
+  it("loads the seeded professional project from IndexedDB", async () => {
+    render(<FlowWorkspace globalView="projects" />);
+    expect(
+      (await screen.findAllByText("深圳湾科创中心")).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByText(/IndexedDB/)).toBeInTheDocument();
+  });
+  it("creates a persistent project from the standard template", async () => {
     const user = userEvent.setup();
-    render(<FlowWorkspace />);
+    render(<FlowWorkspace globalView="projects" />);
+    await screen.findAllByText("深圳湾科创中心");
+    await user.type(screen.getByLabelText("新项目名称"), "前海施工项目");
+    await user.click(screen.getByRole("button", { name: /从标准模板创建/ }));
+    expect(
+      await getDb().projects.where("name").equals("前海施工项目").count(),
+    ).toBe(1);
+  });
+  it("migrates v1 application settings to schema v2", async () => {
+    await getDb().delete();
+    const legacy = new Dexie("flowbalance");
+    legacy.version(1).stores({
+      projects: "id, name, updatedAt, archived",
+      phases: "id, projectId, [projectId+order]",
+      drawings: "id, projectId, phaseId, createdAt",
+      canvasVersions: "id, projectId, phaseId, [phaseId+version], createdAt",
+      analyses: "id, projectId, phaseId, canvasVersionId, createdAt",
+      reports: "id, projectId, phaseId, analysisRunId, createdAt",
+      templates: "id, name, createdAt",
+      standards: "id, version, effectiveDate",
+      settings: "id",
+    });
+    await legacy.table("settings").put({
+      id: "default",
+      organization: "旧版单位",
+      workdaysPerYear: 250,
+    });
+    legacy.close();
 
-    await user.type(screen.getByLabelText("询问智能参谋"), "为什么推荐这个方案？");
-    await user.click(screen.getByRole("button", { name: "发送问题" }));
-
-    expect(screen.getByText("为什么推荐这个方案？")).toBeInTheDocument();
+    const upgraded = new FlowBalanceDatabase();
+    const settings = await upgraded.settings.get("default");
+    expect(settings?.schemaVersion).toBe(2);
+    expect(settings?.organization).toBe("旧版单位");
+    upgraded.close();
   });
 });

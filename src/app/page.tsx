@@ -1,5 +1,5 @@
-import FlowWorkspace from "@/components/flow-workspace";
+import { redirect } from "next/navigation";
 
 export default function Home() {
-  return <FlowWorkspace />;
+  redirect("/projects");
 }
